@@ -1,0 +1,63 @@
+services:
+  ros2docker:
+    # IMPORTANTE: Esta imagem já vem COMPILADA do Docker Hub
+    # Não é necessário fazer build localmente
+    image: cdcmps/ros2docker:v1.0
+    
+    # Nome do container
+    container_name: ros2docker
+    
+    # Usuário dentro do container
+    user: rosdev
+    
+    # Configurações de privilégio e rede (necessário para ROS 2)
+    privileged: true
+    network_mode: host
+    ipc: host
+    pid: host
+    
+    # Variáveis de ambiente para GUI e ROS 2 no Windows 10
+    environment:
+      # O Windows 10 não possui WSLg nativo, requer servidor X11 externo (ex: VcXsrv)
+      # O IP do host (Windows) deve ser passado para o WSL2
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      - QT_QPA_PLATFORM_PLUGIN_PATH=/usr/lib/x86_64-linux-gnu/qt5/plugins
+      - ROS_DOMAIN_ID=42
+      - ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - TURTLEBOT3_MODEL=burger
+    
+    # Volumes para compartilhar X11, código e configurações
+    # IMPORTANTE: Para máxima performance no Windows, mantenha estas pastas 
+    # DENTRO do sistema de arquivos do WSL (ex: \\wsl.localhost\Ubuntu\home\usuario\...)
+    # NÃO coloque na unidade C:\ (ex: C:\Users\...)
+    volumes:
+      # Mapeamento para servidor X11 externo (VcXsrv)
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      
+      # Pastas de trabalho do usuário
+      - ./src:/home/rosdev/ws/src:rw
+      - ./maps:/home/maps:rw
+      - ./config/.rviz2:/home/rosdev/.rviz2:rw
+      - ./config/.gazebo:/home/rosdev/.gazebo:rw
+      - ./config/.ros:/home/rosdev/.ros:rw
+      - ./config/.ignition:/home/rosdev/.ignition:rw
+      # Removido /etc/localtime pois causa erro de montagem no Windows/WSL
+    
+    # Dispositivos para acesso a hardware (GPU e USB)
+    devices:
+      # Driver de aceleração gráfica do Windows (DirectX/WSL2)
+      - /dev/dxg:/dev/dxg:rw
+      
+      # Acesso à porta USB (RPLidar, etc.)
+      # IMPORTANTE: Requer o uso do usbipd-win no PowerShell do Windows antes de iniciar o container!
+      # Descomente a linha abaixo APÓS configurar o usbipd-win e anexar o dispositivo ao WSL
+      # - /dev/ttyUSB0:/dev/ttyUSB0:rw
+    
+    # Modo interativo
+    stdin_open: true
+    tty: true
+    
+    # Comando de inicialização
+    command: sleep infinity

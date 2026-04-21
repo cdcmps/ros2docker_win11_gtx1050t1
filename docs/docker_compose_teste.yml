@@ -1,0 +1,74 @@
+x-ros-base: &ros-base
+  image: cdcmps/ros2docker:v1.0
+  user: rosdev
+  privileged: true
+  network_mode: host
+  ipc: host
+  pid: host
+  environment:
+    - DISPLAY=:0
+    - WAYLAND_DISPLAY=${WAYLAND_DISPLAY}
+    - XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR}
+    - PULSE_SERVER=${PULSE_SERVER}
+    - QT_X11_NO_MITSHM=1
+    - QT_QPA_PLATFORM_PLUGIN_PATH=/usr/lib/x86_64-linux-gnu/qt5/plugins
+    - LD_LIBRARY_PATH=/usr/lib/wsl/lib
+    - GALLIUM_DRIVER=d3d12
+    - MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA
+    - NVIDIA_VISIBLE_DEVICES=all
+    - NVIDIA_DRIVER_CAPABILITIES=all
+    - ROS_DOMAIN_ID=42
+    - ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+    - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+    - TURTLEBOT3_MODEL=burger
+    - WLR_NO_HARDWARE_CURSORS=1
+  volumes:
+    - /usr/lib/wsl:/usr/lib/wsl:ro
+    - /tmp/.X11-unix:/tmp/.X11-unix:rw
+    - /mnt/wslg:/mnt/wslg:rw
+    - ./src:/home/rosdev/ws/src:rw
+    - ./maps:/home/maps:rw
+    - ./config/.rviz2:/home/rosdev/.rviz2:rw
+    - ./config/.gazebo:/home/rosdev/.gazebo:rw
+    - ./config/.ros:/home/rosdev/.ros:rw
+    - ./config/.ignition:/home/rosdev/.ignition:rw
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu, graphics, utility]
+  devices:
+    - /dev/dxg:/dev/dxg:rw
+    - /dev/ttyUSB0:/dev/ttyUSB0:rw # Lembre-se do usbipd-win no Windows
+
+services:
+  # 1. Simulação
+  gazebo:
+    <<: *ros-base
+    container_name: ros2_gazebo
+    command: ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py
+
+  # 2. Controle (Teleop)
+  teleop:
+    <<: *ros-base
+    container_name: ros2_teleop
+    stdin_open: true
+    tty: true
+    command: ros2 run turtlebot3_teleop teleop_keyboard
+
+  # 3. Visualização
+  rviz:
+    <<: *ros-base
+    container_name: ros2_rviz
+    command: ros2 launch turtlebot3_bringup rviz2.launch.py
+
+  # 4. Container de Desenvolvimento (Seu original ros2docker)
+  dev:
+    <<: *ros-base
+    container_name: ros2_dev
+    stdin_open: true
+    tty: true
+    command: sleep infinity
+    

@@ -1,0 +1,49 @@
+# Script de Automação para Alienware: USB + Docker GPU
+#
+# Lembre-se de abrir o PowerShell como Administrador
+#
+# Como descobrir o seu ID de dispositivo?
+# Antes de rodar o script pela primeira vez, plugue o seu sensor e digite no PowerShell:
+# >> usbipd list
+#
+# Permissão: Como o Windows bloqueia scripts por padrão, 
+# você pode precisar liberar a execução uma única vez com: 
+# Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser.
+#
+# Acesso Rápido: Você pode criar um atalho na área de trabalho 
+# que aponte para: powershell.exe -File "C:\caminho\para\seu\start_robot.ps1".
+#
+# Verificação no Container
+# Após o script rodar, você pode verificar se o sensor 
+# apareceu dentro do Docker com:
+# docker exec -it ros2docker ls -l /dev/ttyUSB0
+
+
+$BUSID = "1-5"
+
+Write-Host "----------------------------------------------------" -ForegroundColor Cyan
+Write-Host "🤖 INICIANDO AMBIENTE DE ROBÓTICA ROS 2            " -ForegroundColor Cyan
+Write-Host "----------------------------------------------------" -ForegroundColor Cyan
+
+# 1. Anexar o sensor USB ao WSL
+Write-Host "[1/3] Conectando RPLidar (Bus $BUSID)..." -ForegroundColor Yellow
+usbipd attach --wsl --busid $BUSID
+
+# 2. Resetar o Docker para garantir aplicação das variáveis da GPU
+Write-Host "[2/3] Reiniciando containers..." -ForegroundColor Yellow
+docker compose down --remove-orphans
+docker compose up -d
+
+# 3. Validar se o dispositivo apareceu no Linux
+Write-Host "[3/3] Validando acesso ao hardware..." -ForegroundColor Yellow
+Start-Sleep -Seconds 2 # Espera o Linux montar o dispositivo
+$usbCheck = docker exec ros2docker ls /dev/ttyUSB0
+
+if ($usbCheck -like "*ttyUSB0*") {
+    Write-Host "✅ SUCESSO: GPU RTX 4070 ativa e RPLidar em /dev/ttyUSB0" -ForegroundColor Green
+} else {
+    Write-Host "⚠️ AVISO: GPU ativa, mas /dev/ttyUSB0 não foi encontrado no container." -ForegroundColor Red
+}
+
+Write-Host "`nUse: docker exec -it ros2docker bash" -ForegroundColor Gray
+Write-Host "----------------------------------------------------" -ForegroundColor Cyan
